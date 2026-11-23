@@ -144,6 +144,30 @@ class BudgetManagerTests(unittest.TestCase):
             BudgetService(Path(self.folder.name) / "empty.csv").undo_last()
         self.assertEqual(empty_undo.exception.messages, ["no transactions to undo"])
 
+    def test_interactive_menu_rejects_bad_input_and_keeps_going(self):
+        """The prompt menu shows the error, saves nothing invalid, and continues."""
+        import io
+        from contextlib import redirect_stdout
+
+        from budget_manager.cli import run_menu
+
+        answers = iter([
+            "1", "0", "food", "", "2026-09-04", "",      # rejected: amount 0
+            "1", "18.50", "food", "", "2026-09-04", "",  # accepted
+            "6",
+        ])
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = run_menu(self.service, read=lambda prompt: next(answers))
+
+        self.assertEqual(code, 0)
+        self.assertIn("amount must be > 0", output.getvalue())
+        self.assertIn("Added T001 (2026-09-04, expense, food, 18.50 EUR)", output.getvalue())
+        self.assertEqual(
+            [item.id for item in BudgetService(self.path).list_transactions()],
+            ["T001"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

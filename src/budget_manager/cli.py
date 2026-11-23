@@ -28,7 +28,12 @@ def build_parser():
         help="CSV file used to save and load transactions "
         "(default: data/transactions.csv)",
     )
-    commands = parser.add_subparsers(dest="command", required=True)
+    commands = parser.add_subparsers(dest="command")
+
+    commands.add_parser(
+        "menu",
+        help="Start the interactive menu (same as running with no command)",
+    )
 
     add = commands.add_parser("add", help="Add a transaction and save it")
     add.add_argument("amount", help="Positive amount, for example 18.50")
@@ -127,10 +132,100 @@ def print_report(summary):
             print(f"  {format_money(amount)} {currency}")
 
 
+MENU = """
+What would you like to do?
+  1) Add a transaction
+  2) List transactions
+  3) Show report
+  4) Undo last transaction
+  5) Load transactions from a CSV file
+  6) Quit"""
+
+
+def ask(prompt, default=None, read=input):
+    """Prompt the user for one value. An empty answer returns the default."""
+    suffix = f" [{default}]" if default is not None else ""
+    answer = read(f"{prompt}{suffix}: ").strip()
+    return answer if answer else default
+
+
+def print_added(item):
+    print(
+        f"Added {item.id} ({item.date}, {item.kind}, "
+        f"{item.category}, {item.amount:.2f} {item.currency})"
+    )
+
+
+def print_undone(item):
+    print(
+        f"Undone {item.id} ({item.kind}, {item.category}, "
+        f"{item.amount:.2f} {item.currency})"
+    )
+
+
+def run_menu(service, read=input):
+    """Interactive loop. Prompts only; all rules stay in the service layer.
+
+    An invalid entry prints the validation messages and returns to the
+    menu, so nothing invalid is saved and the session keeps going.
+    """
+    print(f"Personal Budget Manager (file: {service.path})")
+    while True:
+        print(MENU)
+        try:
+            choice = ask("Choose 1-6", read=read)
+        except EOFError:
+            print()
+            return 0
+        try:
+            if choice == "1":
+                item = service.add_transaction(
+                    amount=ask("Amount (for example 18.50)", read=read),
+                    category=ask("Category (for example food)", read=read),
+                    kind=ask("Kind (expense or income)", "expense", read=read),
+                    date=ask("Date YYYY-MM-DD (blank for today)", read=read),
+                    currency=ask("Currency", "EUR", read=read),
+                )
+                print_added(item)
+            elif choice == "2":
+                print_list(service.list_transactions())
+            elif choice == "3":
+                print_report(service.report())
+            elif choice == "4":
+                print_undone(service.undo_last())
+            elif choice == "5":
+                source = ask("Path to CSV file", read=read)
+                if not source:
+                    print("A file path is required.")
+                    continue
+                loaded = service.replace_with_file(source)
+                print(f"Loaded {len(loaded)} transaction(s) from {source}")
+            elif choice in ("6", "q", "quit", None):
+                print("Goodbye.")
+                return 0
+            else:
+                print("Please enter a number from 1 to 6.")
+        except ValidationError as exc:
+            for message in exc.messages:
+                print(message)
+        except OSError as exc:
+            print(f"error: {exc}")
+        except EOFError:
+            print()
+            return 0
+
+
 def main(argv=None):
-    """Run one CLI command. Return an exit code (0 = success)."""
+    """Run one CLI command, or the interactive menu. Return an exit code."""
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command in (None, "menu"):
+        try:
+            return run_menu(BudgetService(args.file))
+        except ValidationError as exc:
+            for message in exc.messages:
+                print(message, file=sys.stderr)
+            return 2
     try:
         service = BudgetService(args.file)
         if args.command == "add":
@@ -141,20 +236,13 @@ def main(argv=None):
                 date=args.date,
                 currency=args.currency,
             )
-            print(
-                f"Added {item.id} ({item.date}, {item.kind}, "
-                f"{item.category}, {item.amount:.2f} {item.currency})"
-            )
+            print_added(item)
         elif args.command == "list":
             print_list(service.list_transactions())
         elif args.command == "report":
             print_report(service.report())
         elif args.command == "undo":
-            item = service.undo_last()
-            print(
-                f"Undone {item.id} ({item.kind}, {item.category}, "
-                f"{item.amount:.2f} {item.currency})"
-            )
+            print_undone(service.undo_last())
         elif args.command == "load":
             loaded = service.replace_with_file(args.source)
             print(f"Loaded {len(loaded)} transaction(s) from {args.source}")

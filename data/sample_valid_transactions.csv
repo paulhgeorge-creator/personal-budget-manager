@@ -1,0 +1,6 @@
+id,date,kind,category,amount,currency
+T001,2026-09-01,income,salary,2000.00,EUR
+T002,2026-09-02,expense,rent,850.00,EUR
+T003,2026-09-04,expense,food,18.50,EUR
+T004,2026-09-05,expense,transport,12.00,EUR
+T005,2026-09-06,expense,entertainment,25.00,EUR

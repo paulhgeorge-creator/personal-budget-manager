@@ -13,6 +13,13 @@ cd budget-manager
 export PYTHONPATH=src
 ```
 
+On Windows (PowerShell):
+
+```powershell
+cd budget-manager
+$env:PYTHONPATH = "src"
+```
+
 On Windows (cmd):
 
 ```cmd
@@ -22,7 +29,29 @@ set PYTHONPATH=src
 
 ## How to run
 
-Show the available commands:
+### Interactive mode
+
+Run the program with no command (or with `menu`) to get a prompt-driven menu:
+
+```bash
+python3 -m budget_manager
+```
+
+```
+What would you like to do?
+  1) Add a transaction
+  2) List transactions
+  3) Show report
+  4) Undo last transaction
+  5) Load transactions from a CSV file
+  6) Quit
+```
+
+Option 1 asks for amount, category, kind (default expense), date (blank for today) and currency (default EUR). An invalid answer prints the validation message, saves nothing, and returns to the menu. Every change is written to the file straight away, so quitting at any point keeps the data.
+
+### Command mode
+
+The same actions are available as single commands, which is useful for scripts. Show them with:
 
 ```bash
 python3 -m budget_manager --help
@@ -107,13 +136,20 @@ python3 -m budget_manager add 0 --category food
 # amount must be > 0
 ```
 
+`data/sample_valid_transactions.csv` contains only valid rows, so it loads cleanly and gives you data to list and report on:
+
+```bash
+python3 -m budget_manager load data/sample_valid_transactions.csv
+python3 -m budget_manager report
+```
+
 `data/sample_transactions.csv` contains both valid and invalid rows so you can see the messages. Loading it should fail and leave the working file unchanged:
 
 ```bash
 python3 -m budget_manager load data/sample_transactions.csv
 ```
 
-One of the reported lines is `Row 4: amount must be > 0`. Other rows in that file trigger errors for an invalid date, kind, category, currency, amount of zero, and a badly formed id.
+Row numbers count the header as row 1, so they match the line number in a spreadsheet or text editor. One of the reported lines is `Row 4: amount must be > 0`. Other rows in that file trigger errors for an invalid date, kind, category, currency, amount of zero, and a badly formed id.
 
 ## How to test
 
@@ -130,6 +166,7 @@ The tests cover:
 2. A boundary case: amounts of `0` and `-5.00` are rejected with `amount must be > 0`, and nothing is written.
 3. A boundary case: loading a CSV whose fourth row has a negative amount reports `Row 4: amount must be > 0` and does not import any rows.
 4. A persistence case: undo updates the file, so a new `BudgetService` loaded from disk no longer contains the removed transaction.
+5. The interactive menu: an invalid entry shows its error and saves nothing, the session continues, and a valid entry is saved to disk.
 
 ## Known limitations
 
