@@ -7,6 +7,7 @@ messages. Ambiguous values are rejected; they are never silently fixed.
 
 import datetime
 import re
+from decimal import Decimal, InvalidOperation
 
 
 # Controlled vocabulary. Unknown categories are rejected, not guessed.
@@ -111,17 +112,31 @@ def validate_category(value, row=None):
 
 
 def validate_amount(value, row=None):
-    """Return a float that is strictly greater than 0, or raise ValidationError."""
+    """Return a Decimal amount with at most 2 decimal places, strictly > 0.
+
+    Only ordinary decimal notation is accepted (for example 18.50 or 12).
+    Scientific notation, NaN, and Infinity are rejected. Extra decimal
+    places are not rounded away on save; they are rejected here instead.
+    """
     if value is None or str(value).strip() == "":
         raise ValidationError(f"{_prefix(row)}amount is required")
     text = str(value).strip()
+    # Name the precision error before the generic "must be a number" case.
+    if re.fullmatch(r"[+-]?[0-9]+\.[0-9]{3,}", text):
+        raise ValidationError(
+            f"{_prefix(row)}amount must have at most 2 decimal places"
+        )
+    # An optional sign is allowed so a negative value can still be
+    # reported as "amount must be > 0", matching the existing tests.
+    if not re.fullmatch(r"[+-]?[0-9]+(\.[0-9]{1,2})?", text):
+        raise ValidationError(f"{_prefix(row)}amount must be a number")
     try:
-        amount = float(text)
-    except ValueError:
+        amount = Decimal(text)
+    except InvalidOperation:
         raise ValidationError(
             f"{_prefix(row)}amount must be a number"
         ) from None
-    if amount != amount or amount in (float("inf"), float("-inf")):
+    if not amount.is_finite():
         raise ValidationError(f"{_prefix(row)}amount must be a number")
     if amount <= 0:
         raise ValidationError(f"{_prefix(row)}amount must be > 0")

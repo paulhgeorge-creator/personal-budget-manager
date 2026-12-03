@@ -168,6 +168,91 @@ class BudgetManagerTests(unittest.TestCase):
             ["T001"],
         )
 
+    def test_amount_two_decimal_places_is_saved_exactly(self):
+        """12.34 is accepted and written to the file as 12.34, not rounded."""
+        item = self.service.add_transaction(
+            amount="12.34",
+            category="food",
+            kind="expense",
+            date="2026-09-04",
+            currency="EUR",
+        )
+        self.assertEqual(format(item.amount, "f"), "12.34")
+        self.assertEqual(item.to_row()["amount"], "12.34")
+        saved = self.path.read_text(encoding="utf-8")
+        self.assertIn("T001,2026-09-04,expense,food,12.34,EUR", saved)
+
+    def test_amount_extra_decimal_places_are_rejected(self):
+        """12.345 is rejected; the entered value is not rounded on save."""
+        with self.assertRaises(ValidationError) as error:
+            self.service.add_transaction(
+                amount="12.345",
+                category="food",
+                kind="expense",
+                date="2026-09-04",
+                currency="EUR",
+            )
+        self.assertEqual(
+            error.exception.messages,
+            ["amount must have at most 2 decimal places"],
+        )
+        self.assertEqual(self.service.list_transactions(), [])
+        self.assertFalse(self.path.exists())
+
+    def test_amount_rejects_scientific_notation_text_and_nan(self):
+        """1e3, non-numeric text, and NaN are rejected as not a number."""
+        for raw in ("1e3", "abc", "nan", "NaN", "inf"):
+            with self.subTest(amount=raw):
+                with self.assertRaises(ValidationError) as error:
+                    self.service.add_transaction(
+                        amount=raw,
+                        category="food",
+                        kind="expense",
+                        date="2026-09-04",
+                        currency="EUR",
+                    )
+                self.assertEqual(
+                    error.exception.messages,
+                    ["amount must be a number"],
+                )
+        self.assertEqual(self.service.list_transactions(), [])
+        self.assertFalse(self.path.exists())
+
+    def test_load_then_save_preserves_original_amounts(self):
+        """A valid file's amount text is unchanged after load and save."""
+        source = Path(self.folder.name) / "incoming.csv"
+        original = (
+            "id,date,kind,category,amount,currency\n"
+            "T001,2026-09-01,income,salary,2000.00,EUR\n"
+            "T002,2026-09-04,expense,food,18.50,EUR\n"
+            "T003,2026-09-06,expense,transport,12,EUR\n"
+        )
+        source.write_text(original, encoding="utf-8")
+
+        loaded = self.service.replace_with_file(source)
+        self.assertEqual(
+            [format(item.amount, "f") for item in loaded],
+            ["2000.00", "18.50", "12"],
+        )
+        # The working file must round-trip the exact amount strings.
+        saved = self.path.read_text(encoding="utf-8")
+        self.assertEqual(saved, original)
+
+        # Extra precision in a CSV is rejected and does not change the file.
+        bad = Path(self.folder.name) / "too_precise.csv"
+        bad.write_text(
+            "id,date,kind,category,amount,currency\n"
+            "T001,2026-09-04,expense,food,12.345,EUR\n",
+            encoding="utf-8",
+        )
+        with self.assertRaises(ValidationError) as error:
+            self.service.replace_with_file(bad)
+        self.assertIn(
+            "Row 2: amount must have at most 2 decimal places",
+            error.exception.messages,
+        )
+        self.assertEqual(self.path.read_text(encoding="utf-8"), original)
+
 
 if __name__ == "__main__":
     unittest.main()
