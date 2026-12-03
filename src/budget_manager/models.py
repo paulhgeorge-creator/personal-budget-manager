@@ -10,7 +10,8 @@ class Transaction:
     date      ISO date string, for example 2026-09-04.
     kind      Either "expense" or "income".
     category  A value from the controlled category list.
-    amount    A float strictly greater than 0.
+    amount    A Decimal strictly greater than 0, with at most
+              two decimal places. Saved exactly as entered.
     currency  A 3-letter ISO currency code, for example EUR.
     """
 
@@ -29,7 +30,9 @@ class Transaction:
             "date": self.date,
             "kind": self.kind,
             "category": self.category,
-            "amount": f"{self.amount:.2f}",
+            # format(..., "f") keeps the exact decimal places that were
+            # entered (18.50 stays 18.50; 12 stays 12).
+            "amount": format(self.amount, "f"),
             "currency": self.currency,
         }
 

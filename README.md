@@ -75,7 +75,7 @@ Optional flags for `add`:
 
 Allowed categories are: food, transport, rent, utilities, salary, entertainment, health, education, shopping, other.
 
-Transaction fields are: `id` (assigned automatically, T001 style), `date` (ISO), `kind` (expense or income), `category`, `amount` (must be greater than 0), and `currency` (3-letter ISO code).
+Transaction fields are: `id` (assigned automatically, T001 style), `date` (ISO), `kind` (expense or income), `category`, `amount` (must be greater than 0, with at most two decimal places, saved exactly as entered), and `currency` (3-letter ISO code).
 
 ## Example session
 
@@ -136,6 +136,13 @@ python3 -m budget_manager add 0 --category food
 # amount must be > 0
 ```
 
+Amounts with more than two decimal places are also rejected, rather than being rounded when the file is saved:
+
+```bash
+python3 -m budget_manager add 12.345 --category food
+# amount must have at most 2 decimal places
+```
+
 `data/sample_valid_transactions.csv` contains only valid rows, so it loads cleanly and gives you data to list and report on:
 
 ```bash
@@ -149,7 +156,7 @@ python3 -m budget_manager report
 python3 -m budget_manager load data/sample_transactions.csv
 ```
 
-Row numbers count the header as row 1, so they match the line number in a spreadsheet or text editor. One of the reported lines is `Row 4: amount must be > 0`. Other rows in that file trigger errors for an invalid date, kind, category, currency, amount of zero, and a badly formed id.
+Row numbers count the header as row 1, so they match the line number in a spreadsheet or text editor. One of the reported lines is `Row 4: amount must be > 0`. Other rows in that file trigger errors for an invalid date, kind, category, currency, amount of zero, a badly formed id, and an amount with more than two decimal places (`Row 12: amount must have at most 2 decimal places`).
 
 ## How to test
 
@@ -167,6 +174,9 @@ The tests cover:
 3. A boundary case: loading a CSV whose fourth row has a negative amount reports `Row 4: amount must be > 0` and does not import any rows.
 4. A persistence case: undo updates the file, so a new `BudgetService` loaded from disk no longer contains the removed transaction.
 5. The interactive menu: an invalid entry shows its error and saves nothing, the session continues, and a valid entry is saved to disk.
+6. An amount of `12.34` is accepted and saved as `12.34`. An amount of `12.345` is rejected with `amount must have at most 2 decimal places`.
+7. Values such as `1e3`, `abc`, and `nan` are rejected with `amount must be a number`.
+8. Loading a valid CSV and saving it again leaves the amount text unchanged (`2000.00`, `18.50`, and `12` stay as entered).
 
 ## Known limitations
 

@@ -5,6 +5,7 @@ change. It does not parse command-line arguments or print output.
 """
 
 import datetime
+from decimal import Decimal
 from pathlib import Path
 
 from .models import Transaction
@@ -59,13 +60,19 @@ class BudgetService:
         balance = {}
         for item in self.transactions:
             kind_entry = by_kind.setdefault(item.kind, {})
-            kind_entry[item.currency] = kind_entry.get(item.currency, 0.0) + item.amount
+            kind_entry[item.currency] = (
+                kind_entry.get(item.currency, Decimal("0")) + item.amount
+            )
 
             signed = item.signed_amount()
             category_entry = by_category.setdefault(item.category, {})
-            category_entry[item.currency] = category_entry.get(item.currency, 0.0) + signed
+            category_entry[item.currency] = (
+                category_entry.get(item.currency, Decimal("0")) + signed
+            )
 
-            balance[item.currency] = balance.get(item.currency, 0.0) + signed
+            balance[item.currency] = (
+                balance.get(item.currency, Decimal("0")) + signed
+            )
         return {
             "count": len(self.transactions),
             "by_kind": by_kind,
