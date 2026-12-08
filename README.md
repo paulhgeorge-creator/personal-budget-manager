@@ -4,7 +4,7 @@ Author is Paul George (paulhgeorge@student.ie.edu). This is the Programming with
 
 Release 1 was a command-line budget manager that saved transactions to a CSV file. Release 2 keeps all of it and adds a pandas analysis. The new commands read a transaction CSV, check its quality, report income, expenses and balance per currency, and export the monthly summary and the category ranking as CSV files.
 
-Reviewed commit id: `<COMMIT_ID>` (replace this with the output of `git rev-parse HEAD` once the version to be assessed is pushed).
+Reviewed commit id: `bddde1b4a9bab52cf5da4dbdd28aa775b540e381` (Practice II submission commit).
 
 ## Setup
 
